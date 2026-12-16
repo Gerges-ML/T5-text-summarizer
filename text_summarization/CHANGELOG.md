@@ -40,7 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - Validate minimum article length after preprocessing removes URLs and other characters
-- Reject non-positive batch evaluation sample counts
+- Validate batch sample counts and dataset sample indices against valid ranges
 - Escape dynamic text in generated HTML output
 - Defer Gradio and model imports so lightweight unit tests do not require inference dependencies
 

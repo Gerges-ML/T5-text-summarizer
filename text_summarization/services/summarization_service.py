@@ -203,6 +203,11 @@ class SummarizationService:
             logger.exception("Failed to load CNN/DailyMail dataset: %s", exc)
             raise RuntimeError("Could not load the evaluation dataset.") from exc
 
+        if n > len(test_split):
+            raise ValueError(
+                f"n_samples ({n}) exceeds the {len(test_split)} available test samples."
+            )
+
         per_sample: List[RougeScores] = []
 
         for i in range(n):
@@ -257,15 +262,23 @@ class SummarizationService:
         IndexError
             If *index* is out of range.
         """
+        if isinstance(index, bool) or not isinstance(index, int) or index < 0:
+            raise ValueError("index must be a non-negative integer.")
+
         from datasets import load_dataset  # noqa: PLC0415
 
         try:
             dataset = load_dataset("cnn_dailymail", "3.0.0")
-            sample = dataset["test"][index]
+            test_split = dataset["test"]
+            if index >= len(test_split):
+                raise IndexError(f"index {index} is outside the test split.")
+            sample = test_split[index]
             return {
                 "article": sample["article"],
                 "highlights": sample["highlights"],
             }
+        except IndexError:
+            raise
         except Exception as exc:
             logger.exception("Could not load dataset sample %d: %s", index, exc)
             raise RuntimeError(f"Failed to load sample at index {index}.") from exc

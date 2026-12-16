@@ -832,6 +832,25 @@ class TestSummarizationServiceEdgeCases:
         with pytest.raises(ValueError, match="positive integer"):
             svc.evaluate_batch(n_samples=n_samples)
 
+    def test_batch_evaluation_rejects_count_larger_than_test_split(self):
+        svc = self._make_service()
+        dataset_module = MagicMock(load_dataset=MagicMock(return_value={"test": [{}]}))
+        with patch.dict("sys.modules", {"datasets": dataset_module}):
+            with pytest.raises(ValueError, match="available test samples"):
+                svc.evaluate_batch(n_samples=2)
+
+    def test_dataset_sample_rejects_negative_index(self):
+        svc = self._make_service()
+        with pytest.raises(ValueError, match="non-negative integer"):
+            svc.load_dataset_sample(index=-1)
+
+    def test_dataset_sample_preserves_out_of_range_index_error(self):
+        svc = self._make_service()
+        dataset_module = MagicMock(load_dataset=MagicMock(return_value={"test": [{}]}))
+        with patch.dict("sys.modules", {"datasets": dataset_module}):
+            with pytest.raises(IndexError, match="outside the test split"):
+                svc.load_dataset_sample(index=1)
+
 
 # ===========================================================================
 # 7. InputValidator (UI)

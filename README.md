@@ -52,7 +52,7 @@ LOG_LEVEL=DEBUG python app.py
 
 The application uses `T5ForConditionalGeneration` and `T5Tokenizer` with the `t5-small` model identifier. The summarizer preprocesses text, prefixes it with `summarize:`, truncates tokenizer input at 512 tokens, calls `model.generate()`, and decodes the generated token IDs. Generation defaults are defined in `text_summarization/config.py`; the interface exposes selected parameters as sliders.
 
-This project contains no training loop, fine-tuning script, checkpoint, or model weights. Do not interpret the example ROUGE values in older project notes as a reproducible benchmark; meaningful evaluation requires running the batch command with the current model and dataset.
+This project contains no training loop, fine-tuning script, checkpoint, or model weights. It publishes no benchmark scores; meaningful evaluation requires running the batch command with the current model and dataset.
 
 ## Tests and CI
 
