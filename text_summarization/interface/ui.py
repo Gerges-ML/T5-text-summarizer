@@ -74,7 +74,7 @@ LANG: dict[str, dict[str, str]] = {
     "ar": {
         "dir": "rtl",
         "title": "🧠 ملخص النصوص T5",
-        "subtitle": "تلخيص استخلاصي بواسطة T5-small · CNN/DailyMail",
+        "subtitle": "تلخيص توليدي بواسطة T5-small · CNN/DailyMail",
         "input_label": "أدخل النص هنا",
         "input_placeholder": "الصق أو اكتب أي مقال إنجليزي (20 كلمة على الأقل)...",
         "example_label": "📋 تحميل مثال",

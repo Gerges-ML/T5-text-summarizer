@@ -34,6 +34,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Changed
+- Redesigned the README with a banner, interface screenshot and engineering decisions
+- Moved LICENSE to the repository root
+- Limited Gradio to versions below 6
+- Corrected the Arabic interface wording from extractive to abstractive summarization
 - Replaced notebook-oriented documentation with verified local setup, architecture, and model-scope guides
 - Rewrote the repository README and removed its duplicate copy from `text_summarization/`
 - Added a lightweight GitHub Actions syntax and unit-test workflow
