@@ -39,8 +39,7 @@ Author: Gerges Emad
 
 from __future__ import annotations
 
-import sys
-import types
+from importlib.util import find_spec
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -49,15 +48,9 @@ import pytest
 # Torch availability guard
 # ---------------------------------------------------------------------------
 
-try:
-    import torch as _torch  # noqa: F401
-    _TORCH_AVAILABLE = True
-except ImportError:
-    _TORCH_AVAILABLE = False
-
-requires_torch = pytest.mark.skipif(
-    not _TORCH_AVAILABLE,
-    reason="torch is not installed in this environment",
+requires_model_dependencies = pytest.mark.skipif(
+    not all(find_spec(name) for name in ("torch", "transformers")),
+    reason="torch and transformers are required for model tests",
 )
 
 
@@ -519,6 +512,7 @@ class TestConfig:
 # 4. Model loader
 # ===========================================================================
 
+@requires_model_dependencies
 class TestModelLoaderCaching:
     """
     Tests for models.model_loader caching logic.
@@ -623,7 +617,7 @@ class TestModelLoaderCaching:
 # 5. Summarizer — mocked
 # ===========================================================================
 
-@requires_torch
+@requires_model_dependencies
 class TestSummarizerMocked:
     """Tests for models.summarizer.Summarizer using mocked torch objects."""
 
@@ -832,6 +826,31 @@ class TestSummarizationServiceEdgeCases:
         with pytest.raises(RuntimeError):
             svc.summarize_text(" ".join(["word"] * 20))
 
+    @pytest.mark.parametrize("n_samples", [0, -1])
+    def test_batch_evaluation_rejects_non_positive_sample_count(self, n_samples):
+        svc = self._make_service()
+        with pytest.raises(ValueError, match="positive integer"):
+            svc.evaluate_batch(n_samples=n_samples)
+
+    def test_batch_evaluation_rejects_count_larger_than_test_split(self):
+        svc = self._make_service()
+        dataset_module = MagicMock(load_dataset=MagicMock(return_value={"test": [{}]}))
+        with patch.dict("sys.modules", {"datasets": dataset_module}):
+            with pytest.raises(ValueError, match="available test samples"):
+                svc.evaluate_batch(n_samples=2)
+
+    def test_dataset_sample_rejects_negative_index(self):
+        svc = self._make_service()
+        with pytest.raises(ValueError, match="non-negative integer"):
+            svc.load_dataset_sample(index=-1)
+
+    def test_dataset_sample_preserves_out_of_range_index_error(self):
+        svc = self._make_service()
+        dataset_module = MagicMock(load_dataset=MagicMock(return_value={"test": [{}]}))
+        with patch.dict("sys.modules", {"datasets": dataset_module}):
+            with pytest.raises(IndexError, match="outside the test split"):
+                svc.load_dataset_sample(index=1)
+
 
 # ===========================================================================
 # 7. InputValidator (UI)
@@ -1018,6 +1037,12 @@ class TestErrorHtml:
         html = _error_html("error")
         assert "ltr" in html
 
+    def test_escapes_message_markup(self):
+        from interface.ui import _error_html
+        html = _error_html("<script>alert('x')</script>")
+        assert "<script>" not in html
+        assert "&lt;script&gt;" in html
+
 
 class TestRougeBarHtml:
     """Tests for interface.ui._rouge_bar."""
@@ -1086,6 +1111,17 @@ class TestBuildOutputHtml:
 
     def test_interpretation_present(self):
         assert "Moderate overlap." in self._render()
+
+    def test_escapes_dynamic_text(self):
+        html = self._render(
+            summary="<b>summary</b>",
+            stats_line="<i>stats</i>",
+            interpretation="<em>interpretation</em>",
+        )
+        assert "<b>summary</b>" not in html
+        assert "&lt;b&gt;summary&lt;/b&gt;" in html
+        assert "&lt;i&gt;stats&lt;/i&gt;" in html
+        assert "&lt;em&gt;interpretation&lt;/em&gt;" in html
 
     def test_rtl_direction_for_arabic(self):
         from interface.ui import LANG

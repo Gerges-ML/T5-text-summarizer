@@ -22,9 +22,11 @@ Author: Gerges Emad
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
+from html import escape
+from typing import TYPE_CHECKING, Optional
 
-import gradio as gr
+if TYPE_CHECKING:
+    import gradio as gr
 
 from config import GENERATION_CONFIG, GenerationConfig, UI_CONFIG
 from services.summarization_service import SummarizationService
@@ -403,8 +405,8 @@ def _error_html(message: str, direction: str = "ltr") -> str:
         HTML string.
     """
     return (
-        f"<div class='nlp-output-wrap' dir='{direction}'>"
-        f"<div class='nlp-error'>{message}</div>"
+        f"<div class='nlp-output-wrap' dir='{escape(direction, quote=True)}'>"
+        f"<div class='nlp-error'>{escape(message)}</div>"
         f"</div>"
     )
 
@@ -473,6 +475,9 @@ def _build_output_html(
         Self-contained HTML card string.
     """
     L = lang_dict
+    summary = escape(summary)
+    stats_line = escape(stats_line)
+    interpretation = escape(interpretation)
     bars = (
         _rouge_bar(rouge1, "linear-gradient(90deg,#6366f1,#818cf8)", L["rouge1"])
         + _rouge_bar(rouge2, "linear-gradient(90deg,#7c3aed,#a78bfa)", L["rouge2"])
@@ -548,6 +553,8 @@ def build_interface(
     gr.Blocks
         Ready-to-launch Gradio application.
     """
+    import gradio as gr
+
     _service = service or SummarizationService()
     _validator = validator or InputValidator()
 
