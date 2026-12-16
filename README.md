@@ -1,237 +1,81 @@
-# 🧠 T5 Text Summarizer
+# T5 Text Summarizer
 
-> Abstractive text summarization powered by **T5-small**, fine-tuned on the CNN/DailyMail dataset, with an interactive bilingual (English / Arabic) Gradio interface.
+A Python application for abstractive summarization of English articles. It loads the Hugging Face `t5-small` checkpoint and generates summaries through a Gradio interface or a CNN/DailyMail evaluation command.
 
-[![CI](https://github.com/Gerges-ML/T5-text-summarizer/actions/workflows/ci.yml/badge.svg)](https://github.com/Gerges-ML/T5-text-summarizer/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-orange.svg)](https://pytorch.org/)
-[![HuggingFace Transformers](https://img.shields.io/badge/🤗-Transformers-yellow.svg)](https://huggingface.co/transformers)
-[![Gradio](https://img.shields.io/badge/Gradio-4.20%2B-green.svg)](https://gradio.app/)
+> **Training status:** This repository performs inference only. It does not fine-tune or train model weights. The model is loaded with `from_pretrained("t5-small")`, placed in evaluation mode, and used with gradient calculation disabled.
 
----
+## What it does
 
-## Overview
+- Cleans article text, adds T5's `summarize:` task prefix, and tokenizes up to 512 input tokens.
+- Runs encoder-decoder generation with configurable beam search and length settings.
+- Provides a Gradio interface with example articles and summary statistics.
+- Calculates ROUGE-1, ROUGE-2, and ROUGE-L. In the interactive interface, the input article is used as the reference because no reference summary is requested; these values are overlap indicators, not a standalone measure of summary quality. Batch evaluation uses CNN/DailyMail reference highlights.
+- Uses CUDA when available, otherwise CPU. The model and tokenizer load when the service is initialized and are cached for the process.
 
-This project implements an **abstractive text summarization** system using the pre-trained `t5-small` model (60.5 M parameters). Unlike extractive approaches that copy sentences verbatim, abstractive summarization generates new, concise text that captures the core meaning — much like how a human would paraphrase an article.
+The interface includes a limited English/Arabic toggle. Arabic changes are presentation-only: the model and its input are English-focused, and some form labels remain in English.
 
-The system exposes a polished **Gradio web interface** that supports both English and Arabic UI modes, real-time ROUGE scoring, and adjustable generation parameters.
+## Requirements
 
----
+- Python 3.10 or later
+- Packages in [`text_summarization/requirements.txt`](text_summarization/requirements.txt)
+- Internet access on first use to download the model; batch evaluation also downloads the CNN/DailyMail dataset
 
-## Features
+The requirements include PyTorch, Transformers, SentencePiece, Datasets, `rouge-score`, Gradio, and pytest tooling. CPU-only PyTorch installation options are available from the [official PyTorch instructions](https://pytorch.org/get-started/locally/).
 
-| Feature | Description |
-|---|---|
-| 🔤 Abstractive Summarization | Generates fluent, novel summaries via T5 beam search |
-| 📊 Real-time ROUGE Scoring | ROUGE-1, ROUGE-2, ROUGE-L F1 scores per summary |
-| 📉 Visual Metric Bars | Animated progress bars render scores inline |
-| 🌍 Bilingual UI | Full English ↔ Arabic toggle with RTL layout support |
-| ⚙️ Adjustable Parameters | Beam width, max tokens, length penalty, no-repeat n-gram |
-| 📚 Built-in Examples | Three ready-made articles (Climate, AI, Health) |
-| 🔬 Batch Evaluation | Automated ROUGE benchmark across CNN/DailyMail test samples |
-| ⚡ GPU Acceleration | Auto-detects and uses CUDA when available |
-| 🧪 Full Test Suite | 100+ unit tests with pytest, zero torch required for most |
+## Install and run
 
----
-
-## Project Structure
-
-```
-T5-text-summarizer/
-│
-├── app.py                          # Entry point — web UI or batch evaluation
-├── config.py                       # Centralised configuration (all constants)
-├── requirements.txt                # Python dependencies
-├── pytest.ini                      # Pytest configuration
-├── conftest.py                     # Pytest path setup
-├── .gitignore
-│
-├── interface/
-│   ├── __init__.py
-│   └── ui.py                       # Gradio interface, InputValidator, HTML renderers
-│
-├── services/
-│   ├── __init__.py
-│   └── summarization_service.py    # Orchestration: summarise + evaluate
-│
-├── models/
-│   ├── __init__.py
-│   ├── model_loader.py             # Lazy-cached T5 tokenizer + model loading
-│   └── summarizer.py               # Low-level inference wrapper (model.generate)
-│
-├── utils/
-│   ├── __init__.py
-│   ├── helpers.py                  # RougeScores, SummaryResult, formatting helpers
-│   ├── logger.py                   # Project-wide logging factory
-│   └── preprocessing.py            # Text cleaning + T5 prefix pipeline
-│
-├── tests/
-│   ├── __init__.py
-│   └── test_summarization.py       # Full test suite (26 test classes)
-│
-└── docs/
-    ├── Project_Documentation.md    # Full technical documentation
-    ├── System_Architecture.md      # Architecture and design decisions
-    └── User_Guide.md               # Step-by-step user guide
-```
-
----
-
-## Quickstart
-
-### 1. Clone and install
+Run commands from the application directory:
 
 ```bash
 git clone https://github.com/Gerges-ML/T5-text-summarizer.git
-cd T5-text-summarizer
-pip install -r requirements.txt
-```
-
-### 2. Launch the web interface
-
-```bash
+cd T5-text-summarizer/text_summarization
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m pip install -r requirements.txt
 python app.py
 ```
 
-Open `http://localhost:7860` in your browser.
+Open the local URL printed by Gradio (port `7860` by default). The text input must contain at least 20 words after cleaning. The built-in examples can be selected from the dropdown; generated text is model- and runtime-dependent, so no fixed output is claimed here.
 
-### 3. Run batch ROUGE evaluation
+### Options
 
 ```bash
+python app.py --port 7861
 python app.py --evaluate --n-samples 10
+SUMMARIZER_DEVICE=cpu python app.py
+LOG_LEVEL=DEBUG python app.py
 ```
 
-### 4. Run the test suite
+`--evaluate` runs inference on the requested number of CNN/DailyMail test examples and reports ROUGE scores against their reference highlights. This command downloads the dataset if it is not already cached. `--share` creates a temporary public Gradio link; use it only when the submitted text is suitable for public exposure.
+
+## Model and implementation
+
+The application uses `T5ForConditionalGeneration` and `T5Tokenizer` with the `t5-small` model identifier. The summarizer preprocesses text, prefixes it with `summarize:`, truncates tokenizer input at 512 tokens, calls `model.generate()`, and decodes the generated token IDs. Generation defaults are defined in `text_summarization/config.py`; the interface exposes selected parameters as sliders.
+
+This project contains no training loop, fine-tuning script, checkpoint, or model weights. Do not interpret the example ROUGE values in older project notes as a reproducible benchmark; meaningful evaluation requires running the batch command with the current model and dataset.
+
+## Tests and CI
+
+From `text_summarization/`:
 
 ```bash
-pytest tests/ -v
-# Skip tests that require PyTorch:
-pytest tests/ -v -m "not requires_torch"
-# With coverage:
-pytest tests/ -v --cov=. --cov-report=term-missing
+python -m pytest -q
 ```
 
----
+The test suite covers preprocessing, validation, scoring, formatting, and error paths without downloading model weights. Tests that exercise model loading require PyTorch and Transformers. GitHub Actions runs syntax checks and the lightweight unit suite on pushes and pull requests without private credentials.
 
-## Usage
+## Project layout
 
-### Web Interface
-
-1. Paste any English article into the text box (minimum 20 words)
-2. Optionally pick a built-in example from the dropdown
-3. Adjust generation parameters with the sliders
-4. Click **▶ Summarize**
-5. View the summary, ROUGE metrics, progress bars, and compression statistics
-
-### Generation Parameters
-
-| Parameter | Default | Range | Effect |
-|---|---|---|---|
-| Max tokens | 120 | 40 – 200 | Maximum summary length |
-| Beam width | 4 | 1 – 8 | Higher = better quality, slower |
-| Length penalty | 2.0 | 0.5 – 3.0 | Higher = encourages longer summaries |
-| No-repeat n-gram | 3 | 0 – 5 | Prevents repetitive phrases |
-
-### CLI Options
-
-```
-python app.py [--evaluate] [--n-samples N] [--share] [--port PORT]
-
-  --evaluate       Run batch ROUGE evaluation instead of launching the web UI
-  --n-samples N    Number of CNN/DailyMail test samples (default: 10)
-  --share          Create a temporary public Gradio share link
-  --port PORT      Gradio server port (default: 7860)
+```text
+text_summarization/
+├── app.py
+├── config.py
+├── interface/       # Gradio UI and input validation
+├── models/          # Model loading and inference
+├── services/        # Summarization and dataset evaluation
+├── utils/           # Preprocessing, metrics, logging
+├── tests/
+└── docs/
 ```
 
-### Environment Variables
-
-```bash
-SUMMARIZER_DEVICE=cuda python app.py    # force GPU
-LOG_LEVEL=DEBUG python app.py           # verbose logging
-```
-
----
-
-## Architecture
-
-```
-app.py  ──────────────────────────────────────────────────────┐
-                                                               │
-  ┌──────────────────┐    ┌─────────────────────────────────┐  │
-  │  interface/ui.py │    │  services/summarization_service │  │
-  │  ─────────────── │───▶│  ──────────────────────────────  │  │
-  │  InputValidator  │    │  summarize_text()                │  │
-  │  build_interface │    │  evaluate_batch()               │  │
-  └──────────────────┘    └────────────┬────────────────────┘  │
-                                       │                        │
-                          ┌────────────▼────────────────────┐  │
-                          │  models/summarizer.py            │  │
-                          │  ──────────────────────────────  │  │
-                          │  Summarizer.summarize()          │  │
-                          └────────────┬────────────────────┘  │
-                                       │                        │
-                          ┌────────────▼────────────────────┐  │
-                          │  models/model_loader.py          │  │
-                          │  ──────────────────────────────  │  │
-                          │  load_tokenizer()  (cached)      │  │
-                          │  load_model()      (cached)      │  │
-                          └─────────────────────────────────┘  │
-                                                                │
-  config.py ─── utils/ (logger, preprocessing, helpers) ───────┘
-```
-
----
-
-## Evaluation Results (10 CNN/DailyMail test samples)
-
-| Sample | ROUGE-1 | ROUGE-2 | ROUGE-L |
-|---|---|---|---|
-| 1 | 0.2286 | 0.0294 | 0.1714 |
-| 2 | 0.4045 | 0.0690 | 0.2472 |
-| 3 | 0.3544 | 0.1039 | 0.2532 |
-| 4 | 0.2105 | 0.0270 | 0.1316 |
-| 5 | 0.4054 | 0.1389 | 0.2703 |
-| 6 | 0.3226 | 0.1000 | 0.2258 |
-| 7 | 0.4630 | 0.2075 | 0.3148 |
-| 8 | 0.3656 | 0.0659 | 0.2796 |
-| 9 | 0.3846 | 0.1579 | 0.2308 |
-| 10 | 0.3600 | 0.1250 | 0.2400 |
-| **AVG** | **0.3499** | **0.1025** | **0.2365** |
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Model | T5-small (`t5-small`) — 60.5 M parameters |
-| Deep Learning | PyTorch 2.0+ |
-| NLP | HuggingFace Transformers |
-| Dataset | CNN/DailyMail 3.0.0 (287 K articles) |
-| Evaluation | rouge-score |
-| Interface | Gradio 4.20+ |
-| Testing | pytest + pytest-cov |
-| Language | Python 3.10+ |
-
----
-
-## Future Improvements
-
-- **Fine-tuning** on CNN/DailyMail to substantially improve ROUGE scores
-- **Larger models** — T5-base (220 M) or T5-large (770 M) for better abstractive quality
-- **Arabic summarization** — integrate AraT5 / AraBERT for actual Arabic text
-- **PDF / file upload** support in the Gradio interface
-- **HuggingFace Spaces / Docker** deployment for public access
-- **Multilingual extension** via mT5 or mBART
-
----
-
-## Author
-
-**Gerges Emad** — NLP Final Project  
-T5 Text Summarization · CNN/DailyMail · HuggingFace Transformers · Gradio
-
----
-
-*Built with PyTorch, HuggingFace Transformers, and Gradio.*
+See [`docs/Project_Documentation.md`](text_summarization/docs/Project_Documentation.md), [`docs/System_Architecture.md`](text_summarization/docs/System_Architecture.md), and [`docs/User_Guide.md`](text_summarization/docs/User_Guide.md) for implementation and usage details. Licensed under [MIT](text_summarization/LICENSE).

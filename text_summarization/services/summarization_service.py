@@ -20,7 +20,7 @@ Author: Gerges Emad
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 from rouge_score import rouge_scorer
 
@@ -31,7 +31,6 @@ from config import (
     GENERATION_CONFIG,
     GenerationConfig,
 )
-from models.summarizer import Summarizer
 from utils.helpers import (
     RougeScores,
     SummaryResult,
@@ -39,7 +38,10 @@ from utils.helpers import (
     interpret_rouge1,
 )
 from utils.logger import get_logger
-from utils.preprocessing import compute_compression_ratio, count_words
+from utils.preprocessing import clean_text, compute_compression_ratio, count_words
+
+if TYPE_CHECKING:
+    from models.summarizer import Summarizer
 
 logger = get_logger(__name__)
 
@@ -62,7 +64,11 @@ class SummarizationService:
         summarizer: Optional[Summarizer] = None,
         evaluation_config: EvaluationConfig = EVALUATION_CONFIG,
     ) -> None:
-        self._summarizer = summarizer or Summarizer(device=DEVICE)
+        if summarizer is None:
+            from models.summarizer import Summarizer
+
+            summarizer = Summarizer(device=DEVICE)
+        self._summarizer = summarizer
         self._eval_cfg = evaluation_config
         self._rouge_scorer = rouge_scorer.RougeScorer(
             evaluation_config.metrics,
@@ -105,12 +111,13 @@ class SummarizationService:
         Raises
         ------
         ValueError
-            If *text* has fewer than 20 words.
+            If fewer than 20 words remain in *text* after cleaning.
         """
         input_word_count = count_words(text)
-        if input_word_count < 20:
+        cleaned_word_count = count_words(clean_text(text))
+        if cleaned_word_count < 20:
             raise ValueError(
-                f"Input text is too short ({input_word_count} words). "
+                f"Input text is too short ({cleaned_word_count} words after cleaning). "
                 "Please provide at least 20 words."
             )
 
@@ -177,9 +184,16 @@ class SummarizationService:
         RuntimeError
             If the CNN/DailyMail dataset cannot be loaded.
         """
+        if n_samples is not None and (
+            isinstance(n_samples, bool)
+            or not isinstance(n_samples, int)
+            or n_samples < 1
+        ):
+            raise ValueError("n_samples must be a positive integer.")
+
         from datasets import load_dataset  # noqa: PLC0415  (lazy import)
 
-        n = n_samples or self._eval_cfg.batch_size
+        n = self._eval_cfg.batch_size if n_samples is None else n_samples
         logger.info("Starting batch evaluation on %d samples…", n)
 
         try:

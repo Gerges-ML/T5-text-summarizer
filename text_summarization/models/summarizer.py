@@ -98,7 +98,7 @@ class Summarizer:
             raise ValueError("Input text must not be empty.")
 
         input_text = prepare_input(stripped)
-        inputs = self._tokenize(input_text, generation_config.max_new_tokens)
+        inputs = self._tokenize(input_text)
 
         logger.debug(
             "Generating summary — tokens: %d, beams: %d, max_new: %d",
@@ -137,7 +137,7 @@ class Summarizer:
     # Private helpers
     # ------------------------------------------------------------------
 
-    def _tokenize(self, input_text: str, max_length: int) -> dict:
+    def _tokenize(self, input_text: str) -> dict:
         """
         Tokenise *input_text* and return tensors on the configured device.
 
@@ -145,8 +145,6 @@ class Summarizer:
         ----------
         input_text:
             Preprocessed text with T5 ``summarize:`` prefix already applied.
-        max_length:
-            Maximum number of input tokens (encoder side).
 
         Returns
         -------

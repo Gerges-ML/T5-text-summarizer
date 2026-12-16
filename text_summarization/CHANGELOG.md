@@ -10,8 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 - Abstractive summarization pipeline using `t5-small` (60.5 M parameters)
-- Bilingual Gradio web interface with full English ↔ Arabic toggle and RTL layout
-- Real-time ROUGE-1, ROUGE-2, ROUGE-L F1 scoring per summary
+- Gradio interface with a limited English/Arabic presentation toggle; summarization remains English-focused
+- ROUGE-1, ROUGE-2, and ROUGE-L overlap indicators (source comparison in the UI, reference highlights in batch evaluation)
 - Animated visual metric progress bars rendered inline
 - Adjustable generation parameters: beam width, max tokens, length penalty, no-repeat n-gram
 - Three built-in example articles (Climate, AI, Health)
@@ -25,14 +25,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Centralised configuration via `config.py` (all constants, zero magic numbers)
 - Project-wide structured logging factory (`utils/logger.py`) with optional file rotation
 - Full text preprocessing pipeline: URL removal, whitespace normalisation, lowercasing
-- 26-class pytest test suite (100+ tests) covering all layers; most run without PyTorch
-- GitHub Actions CI workflow — runs tests on every push and pull request
+- Pytest coverage for preprocessing, model loading, service orchestration, validation, and UI rendering
 - `conftest.py` for automatic `sys.path` setup in pytest
 - MIT License
 
 ---
 
 ## [Unreleased]
+
+### Changed
+- Replaced notebook-oriented documentation with verified local setup, architecture, and model-scope guides
+- Rewrote the repository README and removed its duplicate copy from `text_summarization/`
+- Added a lightweight GitHub Actions syntax and unit-test workflow
+
+### Fixed
+- Validate minimum article length after preprocessing removes URLs and other characters
+- Reject non-positive batch evaluation sample counts
+- Escape dynamic text in generated HTML output
+- Defer Gradio and model imports so lightweight unit tests do not require inference dependencies
 
 ### Planned
 - Fine-tuning T5-small on CNN/DailyMail for improved ROUGE scores
